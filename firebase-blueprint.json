@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public-safe co-op multiplayer profile for an authenticated player (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "In-game hero display name.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "heroClass": {
+          "type": "string",
+          "description": "Base hero class.",
+          "enum": ["swordsman", "mage"]
+        },
+        "ascendedClass": {
+          "type": "string",
+          "description": "Act II ascension class or none.",
+          "enum": ["none", "knight", "assassin", "cleric", "sorcerer"]
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current hero level (1-100)."
+        },
+        "combatPower": {
+          "type": "integer",
+          "description": "Current computed Combat Power (0-5000000)."
+        },
+        "raidClears": {
+          "type": "integer",
+          "description": "Total verified co-op raid clears (0-100000)."
+        },
+        "totalDamageDealt": {
+          "type": "integer",
+          "description": "Cumulative co-op raid damage dealt (0-100000000000)."
+        },
+        "totalHealingDone": {
+          "type": "integer",
+          "description": "Cumulative co-op raid healing done (0-100000000000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "heroClass",
+        "ascendedClass",
+        "level",
+        "combatPower",
+        "raidClears",
+        "totalDamageDealt",
+        "totalHealingDone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RaidClearRecord": {
+      "title": "RaidClearRecord",
+      "description": "Immutable public leaderboard entry submitted by a verified player after a co-op raid victory.",
+      "type": "object",
+      "properties": {
+        "clearId": {
+          "type": "string",
+          "description": "Unique clear record identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player who submitted this clear.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bossId": {
+          "type": "string",
+          "description": "Defeated co-op raid boss identifier.",
+          "enum": ["pelagos_valkor", "terravora_bramok", "terravora_abyssal"]
+        },
+        "clearTimeSec": {
+          "type": "number",
+          "description": "Total clear duration in seconds (1-600)."
+        },
+        "partySize": {
+          "type": "integer",
+          "description": "Number of real players in the raid party (1-4)."
+        },
+        "leaderName": {
+          "type": "string",
+          "description": "Display name of the submitting player.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "partySummary": {
+          "type": "string",
+          "description": "Compact summary of party members and roles.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "synergyCount": {
+          "type": "integer",
+          "description": "Number of active cross-class team synergies (0-5)."
+        },
+        "roles": {
+          "type": "array",
+          "description": "Bounded list (1-4) of party member roles."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so leaderboard list queries stay explicitly scoped."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "clearId",
+        "ownerId",
+        "bossId",
+        "clearTimeSec",
+        "partySize",
+        "leaderName",
+        "partySummary",
+        "synergyCount",
+        "roles",
+        "isPublic",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/playerProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/backend/entities/PlayerProfile"
+      },
+      "description": "Owner-scoped co-op multiplayer hero profile and cumulative stats."
+    },
+    "/raidClears/{clearId}": {
+      "schema": {
+        "$ref": "#/backend/entities/RaidClearRecord"
+      },
+      "description": "Immutable shared co-op raid leaderboard clear records readable by signed-in players when isPublic == true."
+    }
+  }
+}

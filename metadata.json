@@ -1,0 +1,8 @@
+{
+  "name": "Sword X Staff",
+  "description": "A vibrant chibi fantasy RPG where you master blade and arcane arts, upgrade gear, collect Fantomon companions, and conquer endless stages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

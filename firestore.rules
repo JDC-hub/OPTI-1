@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'heroClass',
+          'ascendedClass',
+          'level',
+          'combatPower',
+          'raidClears',
+          'totalDamageDealt',
+          'totalHealingDone',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 24
+        && data.heroClass is string
+        && data.heroClass in ['swordsman', 'mage']
+        && data.ascendedClass is string
+        && data.ascendedClass in ['none', 'knight', 'assassin', 'cleric', 'sorcerer']
+        && data.level is int
+        && data.level >= 1
+        && data.level <= 100
+        && data.combatPower is int
+        && data.combatPower >= 0
+        && data.combatPower <= 5000000
+        && data.raidClears is int
+        && data.raidClears >= 0
+        && data.raidClears <= 100000
+        && data.totalDamageDealt is int
+        && data.totalDamageDealt >= 0
+        && data.totalDamageDealt <= 100000000000
+        && data.totalHealingDone is int
+        && data.totalHealingDone >= 0
+        && data.totalHealingDone <= 100000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRaidClear(data, clearId) {
+      return data.keys().hasOnly([
+          'clearId',
+          'ownerId',
+          'bossId',
+          'clearTimeSec',
+          'partySize',
+          'leaderName',
+          'partySummary',
+          'synergyCount',
+          'roles',
+          'isPublic',
+          'createdAt'
+        ])
+        && data.clearId is string
+        && isValidId(data.clearId)
+        && data.clearId == clearId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.bossId is string
+        && data.bossId in ['pelagos_valkor', 'terravora_bramok', 'terravora_abyssal']
+        && (data.clearTimeSec is int || data.clearTimeSec is float)
+        && data.clearTimeSec >= 1
+        && data.clearTimeSec <= 600
+        && data.partySize is int
+        && data.partySize >= 1
+        && data.partySize <= 4
+        && data.leaderName is string
+        && data.leaderName.size() >= 1
+        && data.leaderName.size() <= 24
+        && data.partySummary is string
+        && data.partySummary.size() >= 1
+        && data.partySummary.size() <= 140
+        && data.synergyCount is int
+        && data.synergyCount >= 0
+        && data.synergyCount <= 5
+        && data.roles is list
+        && data.roles.size() >= 1
+        && data.roles.size() <= 4
+        && data.roles.size() == data.partySize
+        && data.roles[0] is string
+        && data.roles.hasOnly(['swordsman', 'mage', 'knight', 'assassin', 'cleric', 'sorcerer'])
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.createdAt is timestamp;
+    }
+
+    match /playerProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll([
+          'uid',
+          'displayName',
+          'heroClass',
+          'ascendedClass',
+          'level',
+          'combatPower',
+          'raidClears',
+          'totalDamageDealt',
+          'totalHealingDone',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && isOwner(userId)
+        && (
+          incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().raidClears >= existing().raidClears
+          && incoming().totalDamageDealt >= existing().totalDamageDealt
+          && incoming().totalHealingDone >= existing().totalHealingDone
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'heroClass',
+            'ascendedClass',
+            'level',
+            'combatPower',
+            'raidClears',
+            'totalDamageDealt',
+            'totalHealingDone',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /raidClears/{clearId} {
+      allow get: if isSignedIn() && isValidId(clearId) && existing().isPublic == true;
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified()
+        && isValidId(clearId)
+        && incoming().keys().hasAll([
+          'clearId',
+          'ownerId',
+          'bossId',
+          'clearTimeSec',
+          'partySize',
+          'leaderName',
+          'partySummary',
+          'synergyCount',
+          'roles',
+          'isPublic',
+          'createdAt'
+        ])
+        && isValidRaidClear(incoming(), clearId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(clearId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
